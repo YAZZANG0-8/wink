@@ -266,10 +266,10 @@
     margin-bottom: 14px;
   }
 
-  .cat-select-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .cat-select-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 
   .cat-pick {
-    flex: 1;
+    flex: 1 1 28%;
     border: 1.5px solid var(--border);
     background: var(--surface-soft);
     color: var(--ink);
@@ -575,12 +575,7 @@
 
     <!-- 모드 1: 체크리스트 -->
     <div id="listSection">
-      <div class="cat-tabs senior-hide" id="catTabs">
-        <button type="button" class="cat-tab active" data-cat="all">전체 <span class="cat-count" id="cnt-all">0</span></button>
-        <button type="button" class="cat-tab" data-cat="daily"><span class="cat-lbl-daily">☀️ 일상</span> <span class="cat-count" id="cnt-daily">0</span></button>
-        <button type="button" class="cat-tab" data-cat="work"><span class="cat-lbl-work">💼 업무</span> <span class="cat-count" id="cnt-work">0</span></button>
-        <button type="button" class="cat-tab" data-cat="cart"><span class="cat-lbl-cart">🛒 장바구니</span> <span class="cat-count" id="cnt-cart">0</span></button>
-      </div>
+      <div class="cat-tabs senior-hide" id="catTabs"></div>
 
       <div class="focus-box" id="focusBox">
         <div class="focus-kicker" id="focusKicker">지금 딱 이것만!</div>
@@ -594,11 +589,7 @@
       <div class="layout" id="mainLayout">
         <div class="left-col">
           <div class="composer">
-            <div class="cat-select-row senior-hide" id="draftCats">
-              <button type="button" class="cat-pick active" data-cat="daily"><span class="cat-lbl-daily">☀️ 일상</span></button>
-              <button type="button" class="cat-pick" data-cat="work"><span class="cat-lbl-work">💼 업무</span></button>
-              <button type="button" class="cat-pick" data-cat="cart"><span class="cat-lbl-cart">🛒 장바구니</span></button>
-            </div>
+            <div class="cat-select-row senior-hide" id="draftCats"></div>
             <form class="input-row" id="memoForm">
               <input type="text" id="memoInput" placeholder="까먹기 전에 한 줄 툭 적기..." autocomplete="off" />
               <button type="submit" class="add-btn">추가</button>
@@ -764,23 +755,15 @@
 
       <div class="clock-card">
         <div class="clock-title">
-          <span>🏷️ 카테고리 이름 내 맘대로 바꾸기</span>
+          <span>🏷️ 카테고리 추가 · 수정</span>
+          <span style="font-size:11.5px; color:var(--ink-muted); font-weight:500;">원하는 대로 추가 가능</span>
         </div>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <div class="input-row">
-            <span style="width:52px; font-size:12.5px; font-weight:700;">칸 1</span>
-            <input type="text" id="catNameDaily" placeholder="☀️ 일상" />
-          </div>
-          <div class="input-row">
-            <span style="width:52px; font-size:12.5px; font-weight:700;">칸 2</span>
-            <input type="text" id="catNameWork" placeholder="💼 업무" />
-          </div>
-          <div class="input-row">
-            <span style="width:52px; font-size:12.5px; font-weight:700;">칸 3</span>
-            <input type="text" id="catNameCart" placeholder="🛒 장바구니" />
-          </div>
-          <button type="button" class="btn-primary" id="savePrefsBtn" style="margin-top:4px;">맞춤 설정 저장하기</button>
+        <div id="catEditorList" style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;"></div>
+        <div class="input-row" style="margin-bottom:8px;">
+          <input type="text" id="newCatInput" placeholder="새 카테고리 (예: 💊 건강, 🏠 집안일)" autocomplete="off" />
+          <button type="button" class="btn-secondary" id="addCatBtn" style="white-space:nowrap;">+ 추가</button>
         </div>
+        <button type="button" class="btn-primary" id="savePrefsBtn" style="width:100%;">카테고리 변경 저장하기</button>
       </div>
 
       <div class="clock-card">
@@ -835,15 +818,16 @@
     const PREFS_KEY = "prefs:user";
     const SEED_KEY = "meta:wink_public_v1";
 
+    const CAT_PALETTE = ["#fef08a", "#dbeafe", "#f3e8ff", "#dcfce7", "#ffe4e6", "#ffedd5"];
     const DEFAULT_PREFS = {
       level: "medium",
       ageMode: "standard",
       tested: false,
-      catNames: {
-        daily: "☀️ 일상",
-        work: "💼 업무",
-        cart: "🛒 장바구니"
-      }
+      categories: [
+        { id: "daily", name: "☀️ 일상" },
+        { id: "work", name: "💼 업무" },
+        { id: "cart", name: "🛒 장바구니" }
+      ]
     };
 
     let activeMode = "list";
@@ -858,11 +842,20 @@
         const raw = localStorage.getItem(PREFS_KEY);
         if (!raw) return JSON.parse(JSON.stringify(DEFAULT_PREFS));
         const p = JSON.parse(raw);
+        let cats = Array.isArray(p.categories) && p.categories.length > 0 ? p.categories : null;
+        if (!cats) {
+          const old = p.catNames || {};
+          cats = [
+            { id: "daily", name: old.daily || "☀️ 일상" },
+            { id: "work", name: old.work || "💼 업무" },
+            { id: "cart", name: old.cart || "🛒 장바구니" }
+          ];
+        }
         return {
           level: p.level || "medium",
           ageMode: p.ageMode || "standard",
           tested: !!p.tested,
-          catNames: { ...DEFAULT_PREFS.catNames, ...(p.catNames || {}) }
+          categories: cats
         };
       } catch (_) {
         return JSON.parse(JSON.stringify(DEFAULT_PREFS));
@@ -936,9 +929,7 @@
         sqBtn.classList.toggle("active", isSenior);
         sqBtn.textContent = isSenior ? "✨ 기본" : "👓 50대+";
       }
-      document.querySelectorAll(".cat-lbl-daily").forEach((el) => (el.textContent = p.catNames.daily));
-      document.querySelectorAll(".cat-lbl-work").forEach((el) => (el.textContent = p.catNames.work));
-      document.querySelectorAll(".cat-lbl-cart").forEach((el) => (el.textContent = p.catNames.cart));
+
       if (isSenior && activeMode !== "list") {
         activeMode = "list";
       }
@@ -974,18 +965,54 @@
 
     function renderList() {
       const p = getPrefs();
-      const catMeta = {
-        daily: { label: p.catNames.daily, cls: "cat-badge-daily" },
-        work: { label: p.catNames.work, cls: "cat-badge-work" },
-        cart: { label: p.catNames.cart, cls: "cat-badge-cart" }
-      };
-      const all = loadByPrefix(KEY_PREFIX).map((m) => ({ ...m, category: m.category || "daily" }));
+      const cats = p.categories;
+      const catMeta = {};
+      cats.forEach((c, idx) => {
+        catMeta[c.id] = { label: c.name, bg: CAT_PALETTE[idx % CAT_PALETTE.length] };
+      });
+      if (!cats.some((c) => c.id === draftCategory)) draftCategory = cats[0].id;
+      if (activeFilter !== "all" && !cats.some((c) => c.id === activeFilter)) activeFilter = "all";
+
+      const all = loadByPrefix(KEY_PREFIX).map((m) => ({ ...m, category: catMeta[m.category] ? m.category : cats[0].id }));
       const allPending = all.filter((m) => !m.done);
 
-      document.getElementById("cnt-all").textContent = allPending.length;
-      document.getElementById("cnt-daily").textContent = allPending.filter((m) => m.category === "daily").length;
-      document.getElementById("cnt-work").textContent = allPending.filter((m) => m.category === "work").length;
-      document.getElementById("cnt-cart").textContent = allPending.filter((m) => m.category === "cart").length;
+      const catTabsEl = document.getElementById("catTabs");
+      catTabsEl.innerHTML = "";
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = "cat-tab" + (activeFilter === "all" ? " active" : "");
+      allBtn.innerHTML = `전체 <span class="cat-count">${allPending.length}</span>`;
+      allBtn.addEventListener("click", () => { activeFilter = "all"; focusIndex = 0; renderList(); });
+      catTabsEl.appendChild(allBtn);
+      cats.forEach((c) => {
+        const cnt = allPending.filter((m) => m.category === c.id).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-tab" + (activeFilter === c.id ? " active" : "");
+        btn.innerHTML = `${c.name.replace(/</g, "&lt;")} <span class="cat-count">${cnt}</span>`;
+        btn.addEventListener("click", () => {
+          activeFilter = c.id;
+          draftCategory = c.id;
+          focusIndex = 0;
+          renderList();
+        });
+        catTabsEl.appendChild(btn);
+      });
+
+      const draftCatsEl = document.getElementById("draftCats");
+      draftCatsEl.innerHTML = "";
+      cats.forEach((c) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-pick" + (draftCategory === c.id ? " active" : "");
+        btn.textContent = c.name;
+        btn.addEventListener("click", () => {
+          draftCategory = c.id;
+          draftCatsEl.querySelectorAll(".cat-pick").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+        draftCatsEl.appendChild(btn);
+      });
 
       const scoped = activeFilter === "all" ? all : all.filter((m) => m.category === activeFilter);
       const pending = sortPending(scoped.filter((m) => !m.done));
@@ -1077,9 +1104,11 @@
 
       const meta = document.createElement("div");
       meta.className = "memo-meta senior-hide";
-      const catInfo = catMeta[item.category] || catMeta.daily;
+      const catInfo = catMeta[item.category] || Object.values(catMeta)[0];
       const catBadge = document.createElement("span");
-      catBadge.className = `tag-badge ${catInfo.cls}`;
+      catBadge.className = "tag-badge";
+      catBadge.style.background = catInfo.bg;
+      catBadge.style.color = "#1f2421";
       catBadge.textContent = catInfo.label;
       meta.appendChild(catBadge);
 
@@ -1266,9 +1295,32 @@
       document.querySelectorAll("#ageGrid .level-card").forEach((el) => el.classList.toggle("active", el.dataset.age === p.ageMode));
       const lvName = { light: "경미한 깜빡", medium: "자주 깜빡", heavy: "중증 깜빡" }[p.level] || "보통";
       document.getElementById("testResultBadge").textContent = p.tested ? `진단: ${lvName}` : "테스트 전";
-      document.getElementById("catNameDaily").value = p.catNames.daily;
-      document.getElementById("catNameWork").value = p.catNames.work;
-      document.getElementById("catNameCart").value = p.catNames.cart;
+      const listEl = document.getElementById("catEditorList");
+      listEl.innerHTML = "";
+      p.categories.forEach((c, idx) => {
+        const row = document.createElement("div");
+        row.className = "input-row";
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.value = c.name;
+        inp.dataset.catId = c.id;
+        row.appendChild(inp);
+        if (p.categories.length > 1) {
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "icon-btn";
+          del.textContent = "✕";
+          del.addEventListener("click", () => {
+            const cur = getPrefs();
+            if (cur.categories.length <= 1) return;
+            cur.categories = cur.categories.filter((x) => x.id !== c.id);
+            savePrefs(cur);
+            renderPrefs();
+          });
+          row.appendChild(del);
+        }
+        listEl.appendChild(row);
+      });
     }
 
     document.querySelectorAll("#levelGrid .level-card").forEach((el) => {
@@ -1315,16 +1367,29 @@
       setTimeout(() => { btn.textContent = "🎒 10-20대 외출·등교 준비물 세트 한 번에 넣기"; }, 1400);
     });
 
+    document.getElementById("addCatBtn").addEventListener("click", () => {
+      const inp = document.getElementById("newCatInput");
+      const name = inp.value.trim();
+      if (!name) return;
+      const p = getPrefs();
+      p.categories.push({ id: "cat_" + Date.now(), name });
+      savePrefs(p);
+      inp.value = "";
+      renderPrefs();
+    });
+
     document.getElementById("savePrefsBtn").addEventListener("click", () => {
       const p = getPrefs();
-      p.catNames.daily = document.getElementById("catNameDaily").value.trim() || "☀️ 일상";
-      p.catNames.work = document.getElementById("catNameWork").value.trim() || "💼 업무";
-      p.catNames.cart = document.getElementById("catNameCart").value.trim() || "🛒 장바구니";
+      const inputs = document.querySelectorAll("#catEditorList input[data-cat-id]");
+      inputs.forEach((inp) => {
+        const found = p.categories.find((c) => c.id === inp.dataset.catId);
+        if (found && inp.value.trim()) found.name = inp.value.trim();
+      });
       savePrefs(p);
       applyPrefsToUI();
       const btn = document.getElementById("savePrefsBtn");
       btn.textContent = "✓ 저장됐어!";
-      setTimeout(() => { btn.textContent = "맞춤 설정 저장하기"; }, 1200);
+      setTimeout(() => { btn.textContent = "카테고리 변경 저장하기"; }, 1200);
     });
 
     // 백업 저장 / 불러오기
@@ -1451,24 +1516,7 @@
       });
     });
 
-    document.querySelectorAll("#catTabs .cat-tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeFilter = btn.dataset.cat;
-        document.querySelectorAll("#catTabs .cat-tab").forEach((b) => b.classList.toggle("active", b === btn));
-        if (activeFilter !== "all") setDraftCategory(activeFilter);
-        focusIndex = 0;
-        renderList();
-      });
-    });
 
-    function setDraftCategory(cat) {
-      draftCategory = cat;
-      document.querySelectorAll("#draftCats .cat-pick").forEach((b) => b.classList.toggle("active", b.dataset.cat === cat));
-    }
-
-    document.querySelectorAll("#draftCats .cat-pick").forEach((btn) => {
-      btn.addEventListener("click", () => setDraftCategory(btn.dataset.cat));
-    });
 
     document.getElementById("memoForm").addEventListener("submit", (e) => {
       e.preventDefault();
